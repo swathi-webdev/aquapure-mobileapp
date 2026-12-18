@@ -1,15 +1,28 @@
 /**
- * Cart Context (Stage 1 Local State)
+ * Cart Context (mobile-app, synced with Cloud Firestore `carts/{uid}`)
  *
- * Manages shopping cart items in React state so customers can add products,
- * adjust quantities with stock validation, and view live cart counts across tabs.
- * In Stage 3, this context will sync directly with Cloud Firestore.
+ * Manages shopping cart items with stock validation and automatically saves
+ * & restores the signed-in customer's cart from Cloud Firestore across logins.
  */
 
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Alert } from "react-native";
 
-import type { Product } from "@/data/catalogData";
+import { resolveProductImage } from "@/constants/productImages";
+import { useAuth } from "@/context/AuthContext";
+import { useProducts } from "@/context/ProductsContext";
+import type { Product, ProductCategoryName } from "@/data/catalogData";
+import {
+  firestoreGetDocRest,
+  firestoreSetDocRest,
+} from "@/services/firestoreRestClient";
 
 export interface CartItem {
   product: Product;
@@ -31,9 +44,145 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
+  const { productList } = useProducts();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const productListRef = useRef(productList);
+  productListRef.current = productList;
+  const loadedUidRef = useRef<string | null>(null);
+  const skipNextSyncRef = useRef(false);
 
-  // Add a product to the cart while checking available stock.
+  useEffect(() => {
+    if (!isAuthenticated || !user?.uid || !user?.idToken) {
+      if (loadedUidRef.current !== null) {
+        loadedUidRef.current = null;
+        skipNextSyncRef.current = true;
+        setCartItems([]);
+      }
+      return;
+    }
+
+    if (user.role !== "customer" || loadedUidRef.current === user.uid) {
+      return;
+    }
+
+    let cancelled = false;
+    const uid = user.uid;
+    const token = user.idToken;
+
+    (async () => {
+      const cartDoc = await firestoreGetDocRest("carts", uid, token).catch(
+        () => null
+      );
+      if (cancelled) return;
+      loadedUidRef.current = uid;
+
+      const rawItems = Array.isArray(cartDoc?.data.items)
+        ? cartDoc.data.items
+        : [];
+      const remoteItems: CartItem[] = [];
+
+      for (const entry of rawItems) {
+        const obj = (entry && typeof entry === "object" ? entry : {}) as Record<
+          string,
+          unknown
+        >;
+        const productId = String(obj.productId ?? "");
+        const qty = Number(obj.quantity ?? 1);
+        if (!productId || !Number.isFinite(qty) || qty <= 0) continue;
+
+        const catalogMatch = productListRef.current.find(
+          (p) => p.id === productId
+        );
+        if (catalogMatch) {
+          remoteItems.push({ product: catalogMatch, quantity: qty });
+          continue;
+        }
+
+        const name = String(obj.productName ?? obj.name ?? "AquaPure Product");
+        const category = String(
+          obj.category ?? "RO Water Purifiers"
+        ) as ProductCategoryName;
+        const price = Number(obj.price ?? 0);
+        remoteItems.push({
+          product: {
+            id: productId,
+            name,
+            category,
+            description: "Genuine AquaPure water purification product.",
+            price: Number.isFinite(price) ? price : 0,
+            wholesalePrice: Number(obj.wholesalePrice ?? Math.round(price * 0.75)),
+            stock: Number(obj.stock ?? 10),
+            imageUrl: String(obj.imageUrl ?? ""),
+            localImage: resolveProductImage(name, category),
+            isActive: true,
+            warranty: "1 Year Standard Warranty",
+            specifications: [],
+          },
+          quantity: qty,
+        });
+      }
+
+      if (remoteItems.length > 0) {
+        setCartItems((guestItems) => {
+          const merged = [...remoteItems];
+          for (const g of guestItems) {
+            if (!merged.some((r) => r.product.id === g.product.id)) {
+              merged.push(g);
+            }
+          }
+          if (merged.length === remoteItems.length) {
+            skipNextSyncRef.current = true;
+          }
+          return merged;
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.uid, user?.idToken, user?.role]);
+
+  useEffect(() => {
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+
+    if (
+      !isAuthenticated ||
+      !user?.uid ||
+      !user?.idToken ||
+      user.role !== "customer" ||
+      loadedUidRef.current !== user.uid
+    ) {
+      return;
+    }
+
+    const serialized = cartItems.map(({ product, quantity }) => ({
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      price: product.price,
+      wholesalePrice: product.wholesalePrice,
+      stock: product.stock,
+      imageUrl: product.imageUrl,
+      quantity,
+    }));
+
+    firestoreSetDocRest(
+      "carts",
+      user.uid,
+      {
+        userId: user.uid,
+        items: serialized,
+        updatedAt: new Date(),
+      },
+      user.idToken
+    ).catch(() => {});
+  }, [cartItems, isAuthenticated, user?.uid, user?.idToken, user?.role]);
+
   function addProductToCart(product: Product, quantityToAdd = 1): boolean {
     if (!product.isActive || product.stock <= 0) {
       Alert.alert("Out of Stock", `${product.name} is currently unavailable.`);
@@ -67,14 +216,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return true;
   }
 
-  // Remove a product completely from the cart.
   function removeProductFromCart(productId: string) {
     setCartItems((previousItems) =>
       previousItems.filter((item) => item.product.id !== productId)
     );
   }
 
-  // Increase quantity by 1 if stock allows.
   function increaseCartItemQuantity(productId: string) {
     const targetItem = cartItems.find((item) => item.product.id === productId);
     if (!targetItem) return;
@@ -94,7 +241,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Decrease quantity by 1, or remove the item if quantity reaches 0.
   function decreaseCartItemQuantity(productId: string) {
     setCartItems((previousItems) =>
       previousItems
@@ -132,7 +278,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return { isValid: true };
   }
 
-  // Calculate total item badge count and subtotal amount whenever cartItems changes.
   const cartTotalItemCount = useMemo(
     () => cartItems.reduce((total, item) => total + item.quantity, 0),
     [cartItems]
@@ -165,7 +310,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 export function useCart() {
   const context = useContext(CartContext);
   if (!context) {
-    throw new Error("useCart must be used inside a CartProvider");
+    throw new Error("useCart must be used within a CartProvider.");
   }
   return context;
 }

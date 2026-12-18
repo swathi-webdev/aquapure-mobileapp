@@ -120,20 +120,13 @@ export default function CustomerRegisterScreen() {
 
     setIsSubmitting(true);
     try {
-      const createdUser = await register({
+      await register({
         fullName: customerFullName,
         email: customerEmail,
         phone: sanitizePhoneInput(customerPhone),
         password: customerPassword,
       });
-      setPopup({
-        visible: true,
-        title: "Signed In Successfully",
-        message: `Account created and signed in as ${createdUser.fullName}!`,
-        variant: "success",
-        confirmLabel: "Continue to App",
-        navigateHomeOnConfirm: true,
-      });
+      router.replace("/(tabs)" as never);
     } catch (error) {
       setPopup({
         visible: true,
@@ -255,9 +248,15 @@ export default function CustomerRegisterScreen() {
         confirmLabel={popup.confirmLabel}
         onConfirm={() => {
           const shouldNavigate = popup.navigateHomeOnConfirm;
-          setPopup((prev) => ({ ...prev, visible: false }));
+          setPopup((prev) => ({
+            ...prev,
+            visible: false,
+            navigateHomeOnConfirm: false,
+          }));
           if (shouldNavigate) {
-            router.replace("/(tabs)");
+            setTimeout(() => {
+              router.replace("/(tabs)");
+            }, 80);
           }
         }}
       />

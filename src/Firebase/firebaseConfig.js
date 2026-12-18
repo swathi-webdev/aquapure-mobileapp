@@ -1,26 +1,49 @@
 /**
- * Legacy Template Firebase Config (inside unused mobile-app/ starter folder)
+ * Firebase Runtime Configuration Helper (mobile-app)
  *
- * NOTE: The active AquaPure Expo app runs from the root directory (D:\Water_Purifier_Project\)
- * and uses services/firebaseConfig.ts with the root .env file.
- * Kept clean with environment variables and single-initialization guard.
+ * Reads public EXPO_PUBLIC_FIREBASE_* values from process.env (inlined by Expo/EAS)
+ * with fallback to Constants.expoConfig.extra.firebase from app.config.js.
  */
 
-import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import Constants from "expo-constants";
 
-const firebaseConfig = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY?.trim() || "",
-  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() || "",
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID?.trim() || "",
-  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() || "",
+const extraFirebase =
+  Constants.expoConfig &&
+  Constants.expoConfig.extra &&
+  Constants.expoConfig.extra.firebase
+    ? Constants.expoConfig.extra.firebase
+    : {};
+
+export const firebaseConfig = {
+  apiKey:
+    (process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "").trim() ||
+    String(extraFirebase.apiKey || "").trim(),
+  authDomain:
+    (process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || "").trim() ||
+    String(extraFirebase.authDomain || "").trim(),
+  projectId:
+    (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "").trim() ||
+    String(extraFirebase.projectId || "").trim(),
+  storageBucket:
+    (process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || "").trim() ||
+    String(extraFirebase.storageBucket || "").trim(),
   messagingSenderId:
-    process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() || "",
-  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID?.trim() || "",
+    (process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "").trim() ||
+    String(extraFirebase.messagingSenderId || "").trim(),
+  appId:
+    (process.env.EXPO_PUBLIC_FIREBASE_APP_ID || "").trim() ||
+    String(extraFirebase.appId || "").trim(),
 };
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+export const missingFirebaseEnvKeys = Object.entries(firebaseConfig)
+  .filter(([, value]) => !value || value.startsWith("YOUR_") || value.startsWith("your_"))
+  .map(([key]) => key);
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const isFirebaseConfigured = missingFirebaseEnvKeys.length === 0;
+
+export const firebaseConfigError = isFirebaseConfigured
+  ? null
+  : `Missing Firebase configuration keys (${missingFirebaseEnvKeys.join(", ")}). Rebuild the app with EXPO_PUBLIC_FIREBASE_* configured.`;
+
+export const auth = null;
+export const db = null;

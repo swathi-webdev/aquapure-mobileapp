@@ -25,20 +25,20 @@ export type ProductImageKey =
   | "spare_parts";
 
 export const PRODUCT_STUDIO_IMAGES: Record<ProductImageKey, ImageSourcePropType> = {
-  ro_purifier: require("../../assets/images/products/ro-purifier.jpg"),
-  ro_uv_purifier: require("../../assets/images/products/ro-uv-purifier.jpg"),
-  undersink_ro: require("../../assets/images/products/undersink-ro.jpg"),
-  commercial_ro: require("../../assets/images/products/commercial-ro.jpg"),
-  uv_purifier: require("../../assets/images/products/uv-purifier.jpg"),
-  online_uv: require("../../assets/images/products/online-uv.jpg"),
-  gravity_purifier: require("../../assets/images/products/gravity-purifier.jpg"),
-  water_dispenser: require("../../assets/images/products/water-dispenser.jpg"),
-  bottom_load_dispenser: require("../../assets/images/products/bottom-load-dispenser.jpg"),
-  usb_bottle_pump: require("../../assets/images/products/usb-bottle-pump.png"),
-  water_pump: require("../../assets/images/products/water-pump.jpg"),
-  ro_membrane: require("../../assets/images/products/ro-membrane.jpg"),
-  filter_cartridge: require("../../assets/images/products/filter-cartridge.jpg"),
-  spare_parts: require("../../assets/images/products/spare-parts.jpg"),
+  ro_purifier: require("../../assets/images/products/ro-purifier.webp"),
+  ro_uv_purifier: require("../../assets/images/products/ro-uv-purifier.webp"),
+  undersink_ro: require("../../assets/images/products/undersink-ro.webp"),
+  commercial_ro: require("../../assets/images/products/commercial-ro.webp"),
+  uv_purifier: require("../../assets/images/products/uv-purifier.webp"),
+  online_uv: require("../../assets/images/products/online-uv.webp"),
+  gravity_purifier: require("../../assets/images/products/gravity-purifier.webp"),
+  water_dispenser: require("../../assets/images/products/water-dispenser.webp"),
+  bottom_load_dispenser: require("../../assets/images/products/bottom-load-dispenser.webp"),
+  usb_bottle_pump: require("../../assets/images/products/usb-bottle-pump.webp"),
+  water_pump: require("../../assets/images/products/water-pump.webp"),
+  ro_membrane: require("../../assets/images/products/ro-membrane.webp"),
+  filter_cartridge: require("../../assets/images/products/filter-cartridge.webp"),
+  spare_parts: require("../../assets/images/products/spare-parts.webp"),
 };
 
 /**

@@ -8,6 +8,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AQUAPURE_COLORS } from "@/constants/aquapureTheme";
@@ -17,13 +18,15 @@ import { useCart } from "@/context/CartContext";
 export default function CustomerTabLayout() {
   const { user, isAuthenticated } = useAuth();
   const { cartTotalItemCount } = useCart();
-
-  if (isAuthenticated && user?.role === "dealer") {
-    return null;
-  }
   const safeAreaInsets = useSafeAreaInsets();
   const bottomSafePadding = Math.max(safeAreaInsets.bottom, 8);
   const tabBarContentHeight = 58;
+
+  if (isAuthenticated && user?.role === "dealer") {
+    return (
+      <View style={{ flex: 1, backgroundColor: AQUAPURE_COLORS.background }} />
+    );
+  }
 
   return (
     <Tabs

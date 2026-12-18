@@ -69,7 +69,7 @@ export default function CheckoutScreen() {
   const router = useRouter();
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, showPaymentSuccessToast } = useAuth();
   const { cartItems, cartSubtotal, clearCart, validateCartStock } = useCart();
   const { savedAddresses, placeOrder, markOrderPaid } = useOrders();
   const { addNotification } = useServicesAndNotifications();
@@ -284,6 +284,7 @@ export default function CheckoutScreen() {
           message: `Razorpay Payment ${razorpayPaymentId} completed.`,
         });
         setInAppRazorpaySession(null);
+        showPaymentSuccessToast();
         router.replace({
           pathname: "/order/[id]",
           params: { id: targetId },
@@ -293,6 +294,7 @@ export default function CheckoutScreen() {
         if (!inAppRazorpaySession) return;
         const targetId = inAppRazorpaySession.order.id;
         setInAppRazorpaySession(null);
+        showPaymentSuccessToast();
         router.replace({
           pathname: "/order/[id]",
           params: { id: targetId },

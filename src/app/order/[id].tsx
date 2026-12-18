@@ -30,6 +30,7 @@ import {
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
 import { resolveProductImage } from "@/constants/productImages";
+import { useAuth } from "@/context/AuthContext";
 import { useOrders, type OrderStatus } from "@/context/OrdersContext";
 import {
   fetchRazorpayPaymentStatus,
@@ -48,6 +49,7 @@ export default function OrderDetailsScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getOrderById, markOrderPaid, cancelOrder } = useOrders();
+  const { showPaymentSuccessToast } = useAuth();
 
   const [isStartingPayment, setIsStartingPayment] = useState(false);
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
@@ -365,10 +367,7 @@ export default function OrderDetailsScreen() {
             razorpayPaymentId,
           });
           setInAppRazorpayOrderId(null);
-          Alert.alert(
-            "Payment Successful",
-            `Payment ${razorpayPaymentId} verified via Razorpay!`
-          );
+          showPaymentSuccessToast();
         }}
         onDismiss={() => setInAppRazorpayOrderId(null)}
       />

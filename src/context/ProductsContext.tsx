@@ -12,7 +12,6 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { AppState } from "react-native";
 
 import type { Product } from "@/data/catalogData";
 import {
@@ -51,13 +50,6 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshProducts();
-
-    const sub = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") {
-        refreshProducts();
-      }
-    });
-    return () => sub.remove();
   }, [refreshProducts]);
 
   return (

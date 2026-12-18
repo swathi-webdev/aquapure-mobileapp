@@ -6,6 +6,7 @@
  * single stabilized navigation guard (preventing recursive setState loops).
  */
 
+import { Ionicons } from "@expo/vector-icons";
 import {
   Stack,
   useRootNavigationState,
@@ -15,9 +16,15 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AquaPureSplash } from "@/components/aquapure/AquaPureSplash";
-import { AQUAPURE_COLORS } from "@/constants/aquapureTheme";
+import {
+  AQUAPURE_COLORS,
+  AQUAPURE_RADIUS,
+  AQUAPURE_SHADOW,
+  AQUAPURE_SPACING,
+} from "@/constants/aquapureTheme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { OrdersProvider } from "@/context/OrdersContext";
@@ -26,14 +33,21 @@ import { ServiceProvider } from "@/context/ServiceContext";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
+
 function RolePortalGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, authFeedback, clearAuthFeedback } = useAuth();
   const lastRedirectKeyRef = useRef<string | null>(null);
 
   const segmentList = segments as string[];
@@ -56,7 +70,7 @@ function RolePortalGuard({ children }: { children: React.ReactNode }) {
         } else if (user.dealerStatus === "pending") {
           targetRoute = "/(dealer)/pending";
         } else {
-          targetRoute = "/(dealer)/(tabs)";
+          targetRoute = "/(dealer)/portal";
         }
       }
     }
@@ -82,8 +96,79 @@ function RolePortalGuard({ children }: { children: React.ReactNode }) {
     user?.dealerStatus,
   ]);
 
-  return <>{children}</>;
+  useEffect(() => {
+    if (!authFeedback) return;
+    const timer = setTimeout(() => {
+      clearAuthFeedback();
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [authFeedback, clearAuthFeedback]);
+
+  return (
+    <>
+      {children}
+      {authFeedback ? (
+        <View pointerEvents="box-none" style={feedbackStyles.overlay}>
+          <Pressable onPress={clearAuthFeedback} style={feedbackStyles.banner}>
+            <Ionicons
+              name={
+                authFeedback.variant === "success"
+                  ? "checkmark-circle"
+                  : "information-circle"
+              }
+              size={22}
+              color={AQUAPURE_COLORS.secondary}
+            />
+            <View style={feedbackStyles.bannerTextCol}>
+              <Text style={feedbackStyles.bannerTitle}>{authFeedback.title}</Text>
+              {authFeedback.message ? (
+                <Text style={feedbackStyles.bannerMessage} numberOfLines={2}>
+                  {authFeedback.message}
+                </Text>
+              ) : null}
+            </View>
+            <Ionicons name="close" size={18} color={AQUAPURE_COLORS.secondary} />
+          </Pressable>
+        </View>
+      ) : null}
+    </>
+  );
 }
+
+const feedbackStyles = StyleSheet.create({
+  overlay: {
+    position: "absolute",
+    bottom: 84,
+    left: AQUAPURE_SPACING.lg,
+    right: AQUAPURE_SPACING.lg,
+    zIndex: 9999,
+    elevation: 16,
+  },
+  banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: AQUAPURE_SPACING.md,
+    backgroundColor: AQUAPURE_COLORS.primaryDark,
+    borderRadius: AQUAPURE_RADIUS.lg,
+    paddingHorizontal: AQUAPURE_SPACING.lg,
+    paddingVertical: AQUAPURE_SPACING.md,
+    ...AQUAPURE_SHADOW,
+  },
+  bannerTextCol: {
+    flex: 1,
+  },
+  bannerTitle: {
+    color: AQUAPURE_COLORS.secondary,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  bannerMessage: {
+    color: AQUAPURE_COLORS.secondary,
+    fontSize: 12,
+    opacity: 0.92,
+    marginTop: 2,
+  },
+});
 
 export default function RootLayout() {
   return (

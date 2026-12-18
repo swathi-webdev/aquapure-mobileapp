@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -33,7 +34,7 @@ function resolvePortalRouteForUser(authUser: MobileAuthUser): string {
   if (authUser.role === "dealer") {
     if (authUser.dealerStatus === "rejected") return "/(dealer)/rejected";
     if (authUser.dealerStatus === "pending") return "/(dealer)/pending";
-    return "/(dealer)/(tabs)";
+    return "/(dealer)/portal";
   }
   return "/(tabs)";
 }
@@ -62,6 +63,8 @@ export default function SignInScreen() {
   });
 
   async function handleLoginSubmit() {
+    Keyboard.dismiss();
+
     if (!emailInput.trim() || !emailInput.includes("@")) {
       setPopup({
         visible: true,
@@ -87,20 +90,8 @@ export default function SignInScreen() {
     setIsSubmitting(true);
     try {
       const signedInUser = await signIn(emailInput, passwordInput, selectedPortal);
-      setPopup({
-        visible: true,
-        title: "Signed In Successfully",
-        message:
-          signedInUser.role === "dealer"
-            ? `Welcome, ${signedInUser.businessName || signedInUser.fullName}!`
-            : `Welcome back, ${signedInUser.fullName}!`,
-        variant: "success",
-        confirmLabel:
-          signedInUser.role === "dealer"
-            ? "Open Dealer Portal"
-            : "Continue to App",
-        targetRoute: resolvePortalRouteForUser(signedInUser),
-      });
+      const targetRoute = resolvePortalRouteForUser(signedInUser);
+      router.replace(targetRoute as never);
     } catch (error) {
       setPopup({
         visible: true,
@@ -290,7 +281,7 @@ export default function SignInScreen() {
         confirmLabel={popup.confirmLabel}
         onConfirm={() => {
           const targetRoute = popup.targetRoute;
-          setPopup((prev) => ({ ...prev, visible: false }));
+          setPopup((prev) => ({ ...prev, visible: false, targetRoute: undefined }));
           if (targetRoute) {
             router.replace(targetRoute as never);
           }

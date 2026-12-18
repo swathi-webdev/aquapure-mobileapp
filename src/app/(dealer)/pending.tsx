@@ -33,7 +33,7 @@ export default function DealerPendingScreen() {
         <Pressable
           onPress={() => {
             updateDealerStatusLocal("approved");
-            router.replace("/(dealer)/(tabs)" as never);
+            router.replace("/(dealer)/portal" as never);
           }}
           style={styles.primaryBtn}>
           <Text style={styles.primaryText}>Activate & Open Dealer Portal</Text>

@@ -6,6 +6,7 @@
  * merges them cleanly with bundled catalog entries so every item has a verified image.
  */
 
+import Constants from "expo-constants";
 import { resolveProductImage } from "@/constants/productImages";
 import {
   CATALOG_PRODUCTS,
@@ -95,8 +96,16 @@ export function getCatalogProductsWithLocalImages(): Product[] {
  * bundled catalog items so Cloudinary admin uploads appear immediately.
  */
 export async function fetchMobileCatalogProducts(): Promise<Product[]> {
+  const extraFirebase =
+    (
+      Constants.expoConfig?.extra as
+        | { firebase?: Record<string, string | undefined> }
+        | undefined
+    )?.firebase ?? {};
   const projectId =
-    process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID?.trim() || DEFAULT_FIREBASE_PROJECT_ID;
+    process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
+    extraFirebase.projectId?.trim() ||
+    DEFAULT_FIREBASE_PROJECT_ID;
   const baseEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
     projectId
   )}/databases/(default)/documents/products?pageSize=200`;

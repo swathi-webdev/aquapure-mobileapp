@@ -35,7 +35,7 @@ const ORDER_STATUS_STYLES: Record<
 export default function OrdersScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders } = useOrders();
+  const { orders, isLoadingOrders, refreshOrders } = useOrders();
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -49,6 +49,8 @@ export default function OrdersScreen() {
       <FlatList
         data={orders}
         keyExtractor={(item) => item.id}
+        refreshing={isLoadingOrders}
+        onRefresh={refreshOrders}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom },

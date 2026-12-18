@@ -117,7 +117,7 @@ export default function DealerApplyScreen() {
 
     setIsSubmitting(true);
     try {
-      const dealerUser = await applyAsDealer({
+      await applyAsDealer({
         fullName,
         email,
         phone: sanitizePhoneInput(phone),
@@ -126,14 +126,7 @@ export default function DealerApplyScreen() {
         gstNumber,
         businessAddress,
       });
-
-      setPopup({
-        visible: true,
-        title: "Dealer Account Ready",
-        message: `Welcome, ${dealerUser.businessName}! Your AquaPure Dealer Wholesale Portal is active.`,
-        variant: "success",
-        navigateToPortal: true,
-      });
+      router.replace("/(dealer)/pending" as never);
     } catch (error) {
       setPopup({
         visible: true,
@@ -274,9 +267,15 @@ export default function DealerApplyScreen() {
         confirmLabel={popup.navigateToPortal ? "Open Dealer Portal" : "OK"}
         onConfirm={() => {
           const goPortal = popup.navigateToPortal;
-          setPopup((prev) => ({ ...prev, visible: false }));
+          setPopup((prev) => ({
+            ...prev,
+            visible: false,
+            navigateToPortal: false,
+          }));
           if (goPortal) {
-            router.replace("/(dealer)/(tabs)" as never);
+            setTimeout(() => {
+              router.replace("/(dealer)/pending" as never);
+            }, 80);
           }
         }}
       />
