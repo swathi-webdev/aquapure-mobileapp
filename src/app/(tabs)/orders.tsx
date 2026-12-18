@@ -6,20 +6,22 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React from "react";
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { EmptyState } from "@/components/aquapure/SectionAndEmpty";
 import {
   AQUAPURE_COLORS,
   AQUAPURE_RADIUS,
   AQUAPURE_SHADOW,
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
-import { SAMPLE_ORDERS, type SampleOrder } from "@/data/catalogData";
+import { useOrders, type OrderStatus } from "@/context/OrdersContext";
 
 const ORDER_STATUS_STYLES: Record<
-  SampleOrder["status"],
+  OrderStatus,
   { color: string; background: string }
 > = {
   Pending: { color: AQUAPURE_COLORS.warning, background: AQUAPURE_COLORS.warningBackground },
@@ -31,28 +33,48 @@ const ORDER_STATUS_STYLES: Record<
 };
 
 export default function OrdersScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { orders } = useOrders();
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.headerBlock}>
         <Text style={styles.screenTitle}>My Orders</Text>
         <Text style={styles.previewNotice}>
-          Stage 1 UI Preview — Live Firestore order tracking connects in Stage 3.
+          Track delivery status, payment details, and order history.
         </Text>
       </View>
 
       <FlatList
-        data={SAMPLE_ORDERS}
+        data={orders}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom },
+        ]}
+        ListEmptyComponent={
+          <EmptyState
+            iconName="receipt-outline"
+            title="No Orders Yet"
+            message="Once you complete checkout, your AquaPure orders will appear here."
+            buttonLabel="Browse Products"
+            onPressButton={() => router.push("/(tabs)/categories")}
+          />
+        }
         renderItem={({ item }) => {
           const badgeStyle = ORDER_STATUS_STYLES[item.status];
+          const totalItems = item.items.reduce((sum, entry) => sum + entry.quantity, 0);
+          const primaryProductName =
+            item.items[0]?.productName ?? "AquaPure Order";
+
           return (
             <Pressable
               onPress={() =>
-                Alert.alert(
-                  `Order ${item.orderNumber}`,
-                  `Status: ${item.status}\nPayment: ${item.paymentStatus}\nDelivery City: ${item.deliveryCity}\nTotal: ₹${item.totalAmount.toLocaleString("en-IN")}`
-                )
+                router.push({
+                  pathname: "/order/[id]",
+                  params: { id: item.id },
+                })
               }
               style={styles.orderCard}>
               <View style={styles.topRow}>
@@ -64,9 +86,10 @@ export default function OrdersScreen() {
                 </View>
               </View>
 
-              <Text style={styles.productName}>{item.primaryProductName}</Text>
+              <Text style={styles.productName}>{primaryProductName}</Text>
               <Text style={styles.metaText}>
-                Ordered on {item.createdAt} • {item.itemCount} item(s) • {item.deliveryCity}
+                Ordered on {item.createdAtLabel} • {totalItems} item(s) •{" "}
+                {item.shippingAddress.city} • {item.paymentStatus}
               </Text>
 
               <View style={styles.bottomRow}>
@@ -124,16 +147,20 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginBottom: 8,
   },
   orderNumber: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "700",
     color: AQUAPURE_COLORS.textMuted,
   },
   statusBadge: {
+    flexShrink: 0,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: AQUAPURE_RADIUS.full,

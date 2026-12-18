@@ -1,15 +1,14 @@
 /**
- * Forgot Password Screen (Stage 1 UI)
+ * Forgot Password Screen (mobile-app)
  *
- * Allows a customer to request a password reset link by entering their email.
- * In Stage 2, sendPasswordResetEmail from Firebase Auth will be connected here.
+ * Allows a customer or dealer to request a password reset email cleanly.
  */
 
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -17,25 +16,68 @@ import {
   View,
 } from "react-native";
 
+import { StatusPopupModal } from "@/components/aquapure/StatusPopupModal";
 import {
   AQUAPURE_COLORS,
   AQUAPURE_RADIUS,
   AQUAPURE_SHADOW,
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
+import { useAuth } from "@/context/AuthContext";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const { sendPasswordReset } = useAuth();
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [isResetRequested, setIsResetRequested] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [popup, setPopup] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    variant: "success" | "error" | "info";
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+    variant: "info",
+  });
 
-  function handleSendResetEmail() {
-    if (!recoveryEmail.trim() || !recoveryEmail.includes("@")) {
-      Alert.alert("Invalid Email", "Please enter a valid registered email address.");
+  async function handleSendResetEmail() {
+    const trimmed = recoveryEmail.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setPopup({
+        visible: true,
+        title: "Invalid Email",
+        message: "Please enter a valid registered email address.",
+        variant: "error",
+      });
       return;
     }
 
-    setIsResetRequested(true);
+    setIsSubmitting(true);
+    try {
+      await sendPasswordReset(trimmed);
+      setIsResetRequested(true);
+      setPopup({
+        visible: true,
+        title: "Reset Instructions Sent",
+        message: `Password reset instructions have been prepared for ${trimmed}. Check your inbox.`,
+        variant: "success",
+      });
+    } catch (error) {
+      setPopup({
+        visible: true,
+        title: "Reset Failed",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unable to send password reset right now.",
+        variant: "error",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -68,20 +110,34 @@ export default function ForgotPasswordScreen() {
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={18} color={AQUAPURE_COLORS.success} />
             <Text style={styles.successText}>
-              UI Preview: Reset link preview prepared for {recoveryEmail}. Live emails connect in
-              Stage 2.
+              Password reset link requested for {recoveryEmail.trim()}.
             </Text>
           </View>
         ) : null}
 
-        <Pressable onPress={handleSendResetEmail} style={styles.primaryButton}>
-          <Text style={styles.primaryButtonText}>Send Reset Link</Text>
+        <Pressable
+          onPress={handleSendResetEmail}
+          disabled={isSubmitting}
+          style={[styles.primaryButton, isSubmitting && { opacity: 0.7 }]}>
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color={AQUAPURE_COLORS.secondary} />
+          ) : (
+            <Text style={styles.primaryButtonText}>Send Reset Link</Text>
+          )}
         </Pressable>
 
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backButtonText}>Back to Sign In</Text>
         </Pressable>
       </View>
+
+      <StatusPopupModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        variant={popup.variant}
+        onConfirm={() => setPopup((prev) => ({ ...prev, visible: false }))}
+      />
     </View>
   );
 }
@@ -150,10 +206,10 @@ const styles = StyleSheet.create({
   successBanner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: AQUAPURE_SPACING.sm,
+    gap: 8,
     backgroundColor: AQUAPURE_COLORS.successBackground,
-    borderRadius: AQUAPURE_RADIUS.sm,
     padding: AQUAPURE_SPACING.md,
+    borderRadius: AQUAPURE_RADIUS.md,
     marginTop: AQUAPURE_SPACING.md,
   },
   successText: {
@@ -166,7 +222,7 @@ const styles = StyleSheet.create({
     marginTop: AQUAPURE_SPACING.lg,
     backgroundColor: AQUAPURE_COLORS.primary,
     borderRadius: AQUAPURE_RADIUS.md,
-    height: 48,
+    height: 46,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -181,8 +237,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   backButtonText: {
+    color: AQUAPURE_COLORS.primary,
     fontSize: 13,
     fontWeight: "600",
-    color: AQUAPURE_COLORS.primary,
   },
 });

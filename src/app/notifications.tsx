@@ -1,25 +1,23 @@
 /**
- * Notifications Screen (Stage 1 UI Preview)
+ * Notifications Screen (mobile-app)
  *
- * Displays customer notifications grouped by Order confirmation,
- * Order updates, Service updates, and Promotional notifications.
- * Live Firestore & FCM push notifications will be wired in Stage 4.
+ * Displays live AquaPure order confirmations, order status updates,
+ * service booking notifications, and promotional alerts with read tracking.
  */
 
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { EmptyState } from "@/components/aquapure/SectionAndEmpty";
 import {
   AQUAPURE_COLORS,
   AQUAPURE_RADIUS,
   AQUAPURE_SHADOW,
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
-import {
-  SAMPLE_NOTIFICATIONS,
-  type SampleNotification,
-} from "@/data/catalogData";
+import { useServicesAndNotifications } from "@/context/ServiceContext";
+import type { SampleNotification } from "@/data/catalogData";
 
 const NOTIFICATION_ICONS: Record<
   SampleNotification["type"],
@@ -32,14 +30,39 @@ const NOTIFICATION_ICONS: Record<
 };
 
 export default function NotificationsScreen() {
+  const {
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useServicesAndNotifications();
+
   return (
     <View style={styles.screen}>
+      {unreadCount > 0 ? (
+        <View style={styles.headerActionBar}>
+          <Text style={styles.unreadSummary}>{unreadCount} unread alert(s)</Text>
+          <Pressable onPress={markAllNotificationsRead} style={styles.markAllBtn}>
+            <Text style={styles.markAllText}>Mark All Read</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <FlatList
-        data={SAMPLE_NOTIFICATIONS}
+        data={notifications}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <EmptyState
+            iconName="notifications-off-outline"
+            title="No Notifications Yet"
+            message="Order confirmations and service technician updates will appear here."
+          />
+        }
         renderItem={({ item }) => (
-          <View style={[styles.card, !item.isRead && styles.unreadCard]}>
+          <Pressable
+            onPress={() => markNotificationRead(item.id)}
+            style={[styles.card, !item.isRead && styles.unreadCard]}>
             <View style={styles.iconCircle}>
               <Ionicons
                 name={NOTIFICATION_ICONS[item.type]}
@@ -55,7 +78,7 @@ export default function NotificationsScreen() {
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.message}>{item.message}</Text>
             </View>
-          </View>
+          </Pressable>
         )}
       />
     </View>
@@ -66,6 +89,29 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: AQUAPURE_COLORS.background,
+  },
+  headerActionBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: AQUAPURE_SPACING.lg,
+    paddingTop: AQUAPURE_SPACING.md,
+  },
+  unreadSummary: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: AQUAPURE_COLORS.textMuted,
+  },
+  markAllBtn: {
+    backgroundColor: AQUAPURE_COLORS.primaryLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: AQUAPURE_RADIUS.full,
+  },
+  markAllText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.primary,
   },
   listContent: {
     padding: AQUAPURE_SPACING.lg,
@@ -99,12 +145,14 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 4,
   },
   typeLabel: {
     fontSize: 11,
     fontWeight: "700",
-    color: AQUAPURE_COLORS.accent,
+    color: AQUAPURE_COLORS.primary,
+    textTransform: "uppercase",
   },
   timeText: {
     fontSize: 11,
@@ -118,7 +166,7 @@ const styles = StyleSheet.create({
   message: {
     fontSize: 12,
     color: AQUAPURE_COLORS.textMuted,
-    marginTop: 4,
+    marginTop: 3,
     lineHeight: 17,
   },
 });

@@ -10,7 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -21,52 +21,133 @@ import {
   View,
 } from "react-native";
 
+import { StatusPopupModal } from "@/components/aquapure/StatusPopupModal";
 import {
   AQUAPURE_COLORS,
   AQUAPURE_RADIUS,
   AQUAPURE_SHADOW,
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
+import { useAuth } from "@/context/AuthContext";
+import {
+  sanitizeNameInput,
+  sanitizePhoneInput,
+  validatePersonName,
+  validatePhoneNumber,
+} from "@/services/validationHelper";
 
 export default function CustomerRegisterScreen() {
   const router = useRouter();
+  const { register } = useAuth();
   const [customerFullName, setCustomerFullName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerPassword, setCustomerPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [popup, setPopup] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    variant: "success" | "error" | "info";
+    confirmLabel: string;
+    navigateHomeOnConfirm?: boolean;
+  }>({
+    visible: false,
+    title: "",
+    message: "",
+    variant: "info",
+    confirmLabel: "OK",
+  });
 
-  function handleCustomerRegistration() {
-    if (!customerFullName.trim()) {
-      Alert.alert("Name Required", "Please enter your full name.");
+  async function handleCustomerRegistration() {
+    const nameErr = validatePersonName(customerFullName, "Full name");
+    if (nameErr) {
+      setPopup({
+        visible: true,
+        title: "Invalid Name",
+        message: nameErr,
+        variant: "error",
+        confirmLabel: "OK",
+      });
       return;
     }
 
     if (!customerEmail.trim() || !customerEmail.includes("@")) {
-      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      setPopup({
+        visible: true,
+        title: "Invalid Email",
+        message: "Please enter a valid email address.",
+        variant: "error",
+        confirmLabel: "OK",
+      });
       return;
     }
 
-    if (customerPhone.trim().length < 10) {
-      Alert.alert("Invalid Phone", "Please enter a 10-digit mobile number.");
+    const phoneErr = validatePhoneNumber(customerPhone);
+    if (phoneErr) {
+      setPopup({
+        visible: true,
+        title: "Invalid Phone",
+        message: phoneErr,
+        variant: "error",
+        confirmLabel: "OK",
+      });
       return;
     }
 
     if (customerPassword.length < 6) {
-      Alert.alert("Weak Password", "Password must be at least 6 characters long.");
+      setPopup({
+        visible: true,
+        title: "Weak Password",
+        message: "Password must be at least 6 characters long.",
+        variant: "error",
+        confirmLabel: "OK",
+      });
       return;
     }
 
     if (customerPassword !== confirmPassword) {
-      Alert.alert("Password Mismatch", "Passwords do not match.");
+      setPopup({
+        visible: true,
+        title: "Password Mismatch",
+        message: "Passwords do not match.",
+        variant: "error",
+        confirmLabel: "OK",
+      });
       return;
     }
 
-    Alert.alert(
-      "UI Preview",
-      "Registration fields validated! Firebase user creation will be enabled in Stage 2.",
-      [{ text: "Back to Login", onPress: () => router.replace("/(auth)/login") }]
-    );
+    setIsSubmitting(true);
+    try {
+      const createdUser = await register({
+        fullName: customerFullName,
+        email: customerEmail,
+        phone: sanitizePhoneInput(customerPhone),
+        password: customerPassword,
+      });
+      setPopup({
+        visible: true,
+        title: "Signed In Successfully",
+        message: `Account created and signed in as ${createdUser.fullName}!`,
+        variant: "success",
+        confirmLabel: "Continue to App",
+        navigateHomeOnConfirm: true,
+      });
+    } catch (error) {
+      setPopup({
+        visible: true,
+        title: "Registration Failed",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unable to create account right now.",
+        variant: "error",
+        confirmLabel: "OK",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -85,7 +166,7 @@ export default function CustomerRegisterScreen() {
             <Ionicons name="person-outline" size={18} color={AQUAPURE_COLORS.textMuted} />
             <TextInput
               value={customerFullName}
-              onChangeText={setCustomerFullName}
+              onChangeText={(text) => setCustomerFullName(sanitizeNameInput(text))}
               placeholder="Aarav Sharma"
               placeholderTextColor={AQUAPURE_COLORS.textLight}
               style={styles.input}
@@ -111,7 +192,7 @@ export default function CustomerRegisterScreen() {
             <Ionicons name="call-outline" size={18} color={AQUAPURE_COLORS.textMuted} />
             <TextInput
               value={customerPhone}
-              onChangeText={setCustomerPhone}
+              onChangeText={(text) => setCustomerPhone(sanitizePhoneInput(text))}
               keyboardType="phone-pad"
               maxLength={10}
               placeholder="9876543210"
@@ -146,8 +227,15 @@ export default function CustomerRegisterScreen() {
             />
           </View>
 
-          <Pressable onPress={handleCustomerRegistration} style={styles.primaryButton}>
-            <Text style={styles.primaryButtonText}>Create Account</Text>
+          <Pressable
+            onPress={handleCustomerRegistration}
+            disabled={isSubmitting}
+            style={[styles.primaryButton, isSubmitting && { opacity: 0.7 }]}>
+            {isSubmitting ? (
+              <ActivityIndicator size="small" color={AQUAPURE_COLORS.secondary} />
+            ) : (
+              <Text style={styles.primaryButtonText}>Create Account</Text>
+            )}
           </Pressable>
         </View>
 
@@ -158,6 +246,21 @@ export default function CustomerRegisterScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      <StatusPopupModal
+        visible={popup.visible}
+        title={popup.title}
+        message={popup.message}
+        variant={popup.variant}
+        confirmLabel={popup.confirmLabel}
+        onConfirm={() => {
+          const shouldNavigate = popup.navigateHomeOnConfirm;
+          setPopup((prev) => ({ ...prev, visible: false }));
+          if (shouldNavigate) {
+            router.replace("/(tabs)");
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

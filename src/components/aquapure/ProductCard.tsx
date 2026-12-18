@@ -8,7 +8,14 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { ProductImage } from "@/components/aquapure/ProductImage";
 import {
@@ -32,6 +39,9 @@ export function ProductCard({
   onAddToCart,
   variant = "list",
 }: ProductCardProps) {
+  const { width } = useWindowDimensions();
+  const isMobileScreen = Platform.OS !== "web" || width < 720;
+  const horizontalCardWidth = isMobileScreen ? 172 : 196;
   const isAvailable = product.isActive && product.stock > 0;
   const formattedPrice = `₹${product.price.toLocaleString("en-IN")}`;
 
@@ -39,24 +49,34 @@ export function ProductCard({
     return (
       <Pressable
         onPress={() => onPressProduct(product)}
-        style={({ pressed }) => [styles.horizontalCard, pressed && styles.pressed]}>
+        style={({ pressed }) => [
+          styles.horizontalCard,
+          { width: horizontalCardWidth },
+          pressed && styles.pressed,
+        ]}>
         <ProductImage
           imageUrl={product.imageUrl}
+          localImage={product.localImage}
+          productName={product.name}
           category={product.category}
           style={styles.horizontalImage}
           iconSize={34}
         />
 
         <View style={styles.horizontalBody}>
-          <Text numberOfLines={1} style={styles.categoryText}>
-            {product.category}
-          </Text>
-          <Text numberOfLines={2} style={styles.productName}>
-            {product.name}
-          </Text>
+          <View>
+            <Text numberOfLines={1} style={styles.categoryText}>
+              {product.category}
+            </Text>
+            <Text numberOfLines={2} style={[styles.productName, styles.fixedTitleSlot]}>
+              {product.name}
+            </Text>
+          </View>
 
           <View style={styles.footerRow}>
-            <Text style={styles.priceText}>{formattedPrice}</Text>
+            <Text numberOfLines={1} style={styles.priceText}>
+              {formattedPrice}
+            </Text>
             <Pressable
               disabled={!isAvailable}
               onPress={() => onAddToCart(product)}
@@ -72,9 +92,14 @@ export function ProductCard({
   return (
     <Pressable
       onPress={() => onPressProduct(product)}
-      style={({ pressed }) => [styles.listCard, pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.listCard,
+        pressed && styles.pressed,
+      ]}>
       <ProductImage
         imageUrl={product.imageUrl}
+        localImage={product.localImage}
+        productName={product.name}
         category={product.category}
         style={styles.listImage}
         iconSize={32}
@@ -82,39 +107,44 @@ export function ProductCard({
       />
 
       <View style={styles.listBody}>
-        <View style={styles.topRow}>
-          <Text numberOfLines={1} style={styles.categoryText}>
-            {product.category}
-          </Text>
-          <View
-            style={[
-              styles.stockBadge,
-              {
-                backgroundColor: isAvailable
-                  ? AQUAPURE_COLORS.successBackground
-                  : AQUAPURE_COLORS.dangerBackground,
-              },
-            ]}>
-            <Text
-              style={[
-                styles.stockBadgeText,
-                { color: isAvailable ? AQUAPURE_COLORS.success : AQUAPURE_COLORS.danger },
-              ]}>
-              {isAvailable ? `In Stock (${product.stock})` : "Out of Stock"}
+        <View>
+          <View style={styles.topRow}>
+            <Text numberOfLines={1} style={styles.categoryText}>
+              {product.category}
             </Text>
+            <View
+              style={[
+                styles.stockBadge,
+                {
+                  backgroundColor: isAvailable
+                    ? AQUAPURE_COLORS.successBackground
+                    : AQUAPURE_COLORS.dangerBackground,
+                },
+              ]}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.stockBadgeText,
+                  { color: isAvailable ? AQUAPURE_COLORS.success : AQUAPURE_COLORS.danger },
+                ]}>
+                {isAvailable ? `In Stock (${product.stock})` : "Out of Stock"}
+              </Text>
+            </View>
           </View>
+
+          <Text numberOfLines={2} style={[styles.productName, styles.fixedListTitleSlot]}>
+            {product.name}
+          </Text>
+
+          <Text numberOfLines={1} style={styles.descriptionText}>
+            {product.description}
+          </Text>
         </View>
 
-        <Text numberOfLines={2} style={styles.productName}>
-          {product.name}
-        </Text>
-
-        <Text numberOfLines={2} style={styles.descriptionText}>
-          {product.description}
-        </Text>
-
         <View style={styles.footerRow}>
-          <Text style={styles.priceText}>{formattedPrice}</Text>
+          <Text numberOfLines={1} style={styles.priceText}>
+            {formattedPrice}
+          </Text>
 
           <Pressable
             disabled={!isAvailable}
@@ -134,58 +164,72 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   horizontalCard: {
-    width: 196,
+    width: 172,
+    height: 248,
     backgroundColor: AQUAPURE_COLORS.cardBackground,
     borderRadius: AQUAPURE_RADIUS.lg,
     padding: AQUAPURE_SPACING.md,
     marginRight: AQUAPURE_SPACING.md,
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
+    overflow: "hidden",
     ...AQUAPURE_SHADOW,
   },
   horizontalImage: {
     width: "100%",
-    height: 120,
+    height: 112,
     marginBottom: AQUAPURE_SPACING.sm,
   },
   horizontalBody: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "space-between",
   },
   listCard: {
     flexDirection: "row",
+    alignItems: "center",
+    height: 148,
     backgroundColor: AQUAPURE_COLORS.cardBackground,
     borderRadius: AQUAPURE_RADIUS.lg,
     padding: AQUAPURE_SPACING.md,
     marginBottom: AQUAPURE_SPACING.md,
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
+    overflow: "hidden",
     ...AQUAPURE_SHADOW,
   },
   listImage: {
     width: 96,
-    height: 112,
+    height: 118,
     marginRight: AQUAPURE_SPACING.md,
+    flexShrink: 0,
   },
   listBody: {
     flex: 1,
+    height: 120,
+    minWidth: 0,
     justifyContent: "space-between",
   },
   topRow: {
     flexDirection: "row",
+    flexWrap: "nowrap",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: AQUAPURE_SPACING.xs,
+    gap: 6,
+    height: 20,
     marginBottom: 4,
   },
   categoryText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "700",
     color: AQUAPURE_COLORS.accent,
     textTransform: "uppercase",
     flexShrink: 1,
+    height: 15,
+    lineHeight: 15,
   },
   stockBadge: {
+    flexShrink: 0,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: AQUAPURE_RADIUS.full,
@@ -195,29 +239,42 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   productName: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "700",
     color: AQUAPURE_COLORS.text,
-    lineHeight: 20,
+    lineHeight: 19,
+  },
+  fixedTitleSlot: {
+    height: 38,
+    marginTop: 2,
+  },
+  fixedListTitleSlot: {
+    height: 38,
   },
   descriptionText: {
     fontSize: 12,
     color: AQUAPURE_COLORS.textMuted,
-    marginTop: 4,
+    marginTop: 3,
+    height: 17,
     lineHeight: 17,
   },
   footerRow: {
     flexDirection: "row",
+    flexWrap: "nowrap",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: AQUAPURE_SPACING.sm,
+    gap: 8,
+    height: 36,
+    marginTop: 6,
   },
   priceText: {
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: "700",
     color: AQUAPURE_COLORS.primary,
   },
   iconAddButton: {
+    flexShrink: 0,
     width: 34,
     height: 34,
     borderRadius: AQUAPURE_RADIUS.full,
@@ -226,6 +283,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   addToCartButton: {
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,

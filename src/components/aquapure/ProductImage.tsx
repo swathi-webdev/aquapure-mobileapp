@@ -1,20 +1,32 @@
 /**
- * Product Image Component
+ * Product Image Component (mobile-app)
  *
- * Renders the product image URL (from Cloudinary in Stage 7) with a loading indicator.
- * When no image URL is set yet or loading fails, displays a clean category-matched
- * AquaPure product visual instead of unrelated placeholder photos.
+ * Displays remote HTTPS/Cloudinary product photos with ActivityIndicator loading,
+ * falling back cleanly to bundled studio product photography when a product
+ * omits an imageUrl or fails to load, and Ionicons only if local assets fail.
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
-import { ActivityIndicator, Image, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  type ImageSourcePropType,
+  StyleSheet,
+  Text,
+  View,
+  type ViewStyle,
+} from "react-native";
 
 import { AQUAPURE_COLORS, AQUAPURE_RADIUS } from "@/constants/aquapureTheme";
+import { resolveProductImage } from "@/constants/productImages";
 import { PRODUCT_CATEGORIES, type ProductCategoryName } from "@/data/catalogData";
+import { sanitizeProductImageUrl } from "@/utils/productImageUrl";
 
 interface ProductImageProps {
   imageUrl?: string;
+  localImage?: ImageSourcePropType;
+  productName?: string;
   category: ProductCategoryName;
   style?: ViewStyle;
   iconSize?: number;
@@ -23,52 +35,104 @@ interface ProductImageProps {
 
 export function ProductImage({
   imageUrl,
+  localImage,
+  productName = "",
   category,
   style,
   iconSize = 38,
   showCategoryBadge = true,
 }: ProductImageProps) {
-  const [isImageLoading, setIsImageLoading] = useState(Boolean(imageUrl));
-  const [hasImageError, setHasImageError] = useState(false);
+  const normalizedImageUrl = sanitizeProductImageUrl(imageUrl);
+  const [isRemoteLoading, setIsRemoteLoading] = useState(false);
+  const [failedRemoteUrl, setFailedRemoteUrl] = useState<string | null>(null);
+  const [isFallbackLoading, setIsFallbackLoading] = useState(false);
+  const [failedFallbackKey, setFailedFallbackKey] = useState<string | null>(null);
 
-  // Match the fallback icon and tint color to the product's category.
+  const fallbackKey = `${category}::${productName}`;
+
+  useEffect(() => {
+    setIsRemoteLoading(false);
+    setIsFallbackLoading(false);
+    setFailedRemoteUrl(null);
+    setFailedFallbackKey(null);
+  }, [normalizedImageUrl, fallbackKey]);
+
+  // Safety guard: never leave the spinner overlay stuck if a cached image skips onLoadEnd.
+  useEffect(() => {
+    if (!isRemoteLoading) return;
+    const timer = setTimeout(() => setIsRemoteLoading(false), 3000);
+    return () => clearTimeout(timer);
+  }, [isRemoteLoading]);
+
+  const hasValidRemoteUrl = normalizedImageUrl.length > 0;
+  const hasRemoteFailed = Boolean(
+    normalizedImageUrl && failedRemoteUrl === normalizedImageUrl
+  );
+  const shouldRenderRemoteImage = hasValidRemoteUrl && !hasRemoteFailed;
+  const hasFallbackFailed = failedFallbackKey === fallbackKey;
+
+  const fallbackImageSource = localImage ?? resolveProductImage(productName, category);
+
   const categoryInfo = PRODUCT_CATEGORIES.find((item) => item.name === category);
-  const iconName = (categoryInfo?.iconName ?? "water-outline") as keyof typeof Ionicons.glyphMap;
-  const tintColor = categoryInfo?.tintColor ?? AQUAPURE_COLORS.primary;
-
-  const shouldShowFallback = !imageUrl || hasImageError;
+  const fallbackIconName = (categoryInfo?.iconName ??
+    "water-outline") as keyof typeof Ionicons.glyphMap;
+  const fallbackTintColor = categoryInfo?.tintColor ?? AQUAPURE_COLORS.primary;
 
   return (
     <View style={[styles.container, style]}>
-      {shouldShowFallback ? (
-        <View style={[styles.fallbackBox, { backgroundColor: `${tintColor}12` }]}>
-          <View style={[styles.iconWrapper, { backgroundColor: `${tintColor}20` }]}>
-            <Ionicons name={iconName} size={iconSize} color={tintColor} />
-          </View>
-          {showCategoryBadge ? (
-            <Text numberOfLines={1} style={[styles.fallbackLabel, { color: tintColor }]}>
-              {categoryInfo?.shortLabel ?? category}
-            </Text>
-          ) : null}
-        </View>
-      ) : (
+      {shouldRenderRemoteImage ? (
         <>
           <Image
-            source={{ uri: imageUrl }}
+            key={normalizedImageUrl}
+            source={{ uri: normalizedImageUrl }}
             style={styles.image}
-            resizeMode="cover"
-            onLoadEnd={() => setIsImageLoading(false)}
+            resizeMode="contain"
+            onLoadStart={() => setIsRemoteLoading(true)}
+            onLoad={() => setIsRemoteLoading(false)}
+            onLoadEnd={() => setIsRemoteLoading(false)}
             onError={() => {
-              setIsImageLoading(false);
-              setHasImageError(true);
+              setIsRemoteLoading(false);
+              setFailedRemoteUrl(normalizedImageUrl);
             }}
           />
-          {isImageLoading ? (
-            <View style={styles.loadingOverlay}>
+          {isRemoteLoading ? (
+            <View pointerEvents="none" style={styles.loadingOverlay}>
               <ActivityIndicator size="small" color={AQUAPURE_COLORS.primary} />
             </View>
           ) : null}
         </>
+      ) : !hasFallbackFailed ? (
+        <>
+          <Image
+            key={fallbackKey}
+            source={fallbackImageSource}
+            style={styles.image}
+            resizeMode="contain"
+            onLoadStart={() => setIsFallbackLoading(true)}
+            onLoad={() => setIsFallbackLoading(false)}
+            onLoadEnd={() => setIsFallbackLoading(false)}
+            onError={() => {
+              setIsFallbackLoading(false);
+              setFailedFallbackKey(fallbackKey);
+            }}
+          />
+          {isFallbackLoading ? (
+            <View pointerEvents="none" style={styles.loadingOverlay}>
+              <ActivityIndicator size="small" color={AQUAPURE_COLORS.primary} />
+            </View>
+          ) : null}
+        </>
+      ) : (
+        <View style={[styles.fallbackBox, { backgroundColor: `${fallbackTintColor}14` }]}>
+          <View style={[styles.iconCircle, { backgroundColor: `${fallbackTintColor}22` }]}>
+            <Ionicons name={fallbackIconName} size={iconSize} color={fallbackTintColor} />
+          </View>
+          {showCategoryBadge ? (
+            <Text numberOfLines={1} style={[styles.fallbackLabel, { color: fallbackTintColor }]}>
+              {categoryInfo?.shortLabel ?? category}
+            </Text>
+          ) : null}
+        </View>
       )}
     </View>
   );
@@ -77,36 +141,43 @@ export function ProductImage({
 const styles = StyleSheet.create({
   container: {
     overflow: "hidden",
+    backgroundColor: AQUAPURE_COLORS.background,
     borderRadius: AQUAPURE_RADIUS.md,
-    backgroundColor: AQUAPURE_COLORS.primaryLight,
+    alignItems: "center",
+    justifyContent: "center",
   },
   image: {
     width: "100%",
     height: "100%",
   },
   loadingOverlay: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: AQUAPURE_COLORS.background,
+    backgroundColor: "rgba(255, 255, 255, 0.78)",
   },
   fallbackBox: {
-    flex: 1,
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    padding: 10,
+    padding: 8,
   },
-  iconWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 6,
   },
   fallbackLabel: {
-    marginTop: 8,
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: "700",
     letterSpacing: 0.2,
   },
 });

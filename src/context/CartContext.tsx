@@ -25,6 +25,7 @@ interface CartContextValue {
   increaseCartItemQuantity: (productId: string) => void;
   decreaseCartItemQuantity: (productId: string) => void;
   clearCart: () => void;
+  validateCartStock: () => { isValid: boolean; message?: string };
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
@@ -108,6 +109,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCartItems([]);
   }
 
+  function validateCartStock(): { isValid: boolean; message?: string } {
+    if (cartItems.length === 0) {
+      return { isValid: false, message: "Your cart is currently empty." };
+    }
+
+    for (const item of cartItems) {
+      if (!item.product.isActive || item.product.stock <= 0) {
+        return {
+          isValid: false,
+          message: `${item.product.name} is currently out of stock.`,
+        };
+      }
+      if (item.quantity > item.product.stock) {
+        return {
+          isValid: false,
+          message: `Only ${item.product.stock} unit(s) of ${item.product.name} remain in stock.`,
+        };
+      }
+    }
+
+    return { isValid: true };
+  }
+
   // Calculate total item badge count and subtotal amount whenever cartItems changes.
   const cartTotalItemCount = useMemo(
     () => cartItems.reduce((total, item) => total + item.quantity, 0),
@@ -131,6 +155,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         increaseCartItemQuantity,
         decreaseCartItemQuantity,
         clearCart,
+        validateCartStock,
       }}>
       {children}
     </CartContext.Provider>

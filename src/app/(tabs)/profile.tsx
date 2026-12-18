@@ -7,7 +7,7 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Pressable,
@@ -18,25 +18,39 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { StatusPopupModal } from "@/components/aquapure/StatusPopupModal";
 import {
   AQUAPURE_COLORS,
   AQUAPURE_RADIUS,
   AQUAPURE_SHADOW,
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
+import { useAuth } from "@/context/AuthContext";
+import { useOrders } from "@/context/OrdersContext";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { user, isAuthenticated, logout } = useAuth();
+  const { savedAddresses } = useOrders();
+  const [confirmLogoutVisible, setConfirmLogoutVisible] = useState(false);
+  const [loggedOutPopupVisible, setLoggedOutPopupVisible] = useState(false);
 
-  function handleLogoutPreview() {
-    Alert.alert(
-      "Sign Out",
-      "You are viewing Stage 1 UI mode. Navigate to Sign In screen?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Go to Sign In", onPress: () => router.push("/(auth)/login") },
-      ]
-    );
+  const savedAddr = savedAddresses[0];
+  const savedAddressSubtitle =
+    user?.addressLine
+      ? `${user.addressLine}${user.city ? `, ${user.city}` : ""}`
+      : savedAddr
+        ? `${savedAddr.addressLine}, ${savedAddr.city}`
+        : "Add or update saved delivery address";
+
+  function handleLogoutPress() {
+    setConfirmLogoutVisible(true);
+  }
+
+  function handleConfirmLogout() {
+    setConfirmLogoutVisible(false);
+    logout();
+    setLoggedOutPopupVisible(true);
   }
 
   return (
@@ -50,18 +64,38 @@ export default function ProfileScreen() {
             <Ionicons name="person" size={32} color={AQUAPURE_COLORS.secondary} />
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.customerName}>Guest Customer</Text>
-            <Text style={styles.customerEmail}>Sign in to sync orders & addresses</Text>
+            <Text style={styles.customerName}>
+              {isAuthenticated && user ? user.fullName : "Guest Customer"}
+            </Text>
+            <Text style={styles.customerEmail}>
+              {isAuthenticated && user
+                ? user.email
+                : "Sign in to sync orders & addresses"}
+            </Text>
           </View>
-          <Pressable
-            onPress={() => router.push("/(auth)/login")}
-            style={styles.authButton}>
-            <Text style={styles.authButtonText}>Sign In</Text>
-          </Pressable>
+          {isAuthenticated ? (
+            <View style={styles.signedInPill}>
+              <Text style={styles.signedInPillText}>Signed In</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => router.push("/(auth)/login")}
+              style={styles.authButton}>
+              <Text style={styles.authButtonText}>Sign In</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* Navigation Menu Items */}
         <View style={styles.menuCard}>
+          {isAuthenticated ? (
+            <ProfileMenuItem
+              iconName="create-outline"
+              title="Edit Profile"
+              subtitle="Update your name, mobile number & address"
+              onPress={() => router.push("/edit-profile")}
+            />
+          ) : null}
           <ProfileMenuItem
             iconName="construct-outline"
             title="Book Water Purifier Service"
@@ -77,34 +111,52 @@ export default function ProfileScreen() {
           <ProfileMenuItem
             iconName="location-outline"
             title="Delivery Address"
-            subtitle="Add or update address (OpenStreetMap in Stage 7)"
-            onPress={() =>
-              Alert.alert(
-                "Saved Address",
-                "Address editing and OpenStreetMap selection will be added in Stage 4 & Stage 7."
-              )
-            }
-          />
-          <ProfileMenuItem
-            iconName="briefcase-outline"
-            title="Dealer Wholesale Portal"
-            subtitle="Coming in Stage 5 (Dealer Registration & Bulk Orders)"
-            onPress={() =>
-              Alert.alert(
-                "Dealer Portal (Stage 5)",
-                "Separate dealer registration, approval check, and bulk pricing will be built in Stage 5."
-              )
-            }
+            subtitle={savedAddressSubtitle}
+            onPress={() => router.push("/edit-profile")}
             isLast
           />
         </View>
 
-        {/* Logout Button */}
-        <Pressable onPress={handleLogoutPreview} style={styles.logoutButton}>
-          <Ionicons name="log-out-outline" size={20} color={AQUAPURE_COLORS.danger} />
-          <Text style={styles.logoutText}>Logout</Text>
-        </Pressable>
+        {/* Logout or Sign In Action */}
+        {isAuthenticated ? (
+          <Pressable onPress={handleLogoutPress} style={styles.logoutButton}>
+            <Ionicons name="log-out-outline" size={20} color={AQUAPURE_COLORS.danger} />
+            <Text style={styles.logoutText}>Logout</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => router.push("/(auth)/login")}
+            style={styles.signInActionButton}>
+            <Ionicons name="log-in-outline" size={20} color={AQUAPURE_COLORS.secondary} />
+            <Text style={styles.signInActionText}>Sign In / Create Account</Text>
+          </Pressable>
+        )}
       </ScrollView>
+
+      <StatusPopupModal
+        visible={confirmLogoutVisible}
+        title="Confirm Logout"
+        message="Are you sure you want to log out of AquaPure?"
+        variant="info"
+        cancelLabel="Cancel"
+        confirmLabel="Logout"
+        onCancel={() => setConfirmLogoutVisible(false)}
+        onConfirm={handleConfirmLogout}
+      />
+
+      <StatusPopupModal
+        visible={loggedOutPopupVisible}
+        title="Logged Out Successfully"
+        message="You have been signed out of your AquaPure account."
+        variant="success"
+        cancelLabel="Stay as Guest"
+        confirmLabel="Sign In"
+        onCancel={() => setLoggedOutPopupVisible(false)}
+        onConfirm={() => {
+          setLoggedOutPopupVisible(false);
+          router.push("/(auth)/login");
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -163,19 +215,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
     marginBottom: AQUAPURE_SPACING.lg,
+    gap: AQUAPURE_SPACING.sm,
     ...AQUAPURE_SHADOW,
   },
   avatarCircle: {
+    flexShrink: 0,
     width: 56,
     height: 56,
     borderRadius: 28,
     backgroundColor: AQUAPURE_COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: AQUAPURE_SPACING.md,
+    marginRight: AQUAPURE_SPACING.xs,
   },
   profileInfo: {
     flex: 1,
+    minWidth: 0,
   },
   customerName: {
     fontSize: 16,
@@ -188,6 +243,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   authButton: {
+    flexShrink: 0,
     backgroundColor: AQUAPURE_COLORS.primaryLight,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -216,6 +272,7 @@ const styles = StyleSheet.create({
     borderBottomColor: AQUAPURE_COLORS.border,
   },
   menuIconWrap: {
+    flexShrink: 0,
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -226,6 +283,7 @@ const styles = StyleSheet.create({
   },
   menuTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   menuTitle: {
     fontSize: 14,
@@ -251,5 +309,32 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     color: AQUAPURE_COLORS.danger,
+  },
+  signedInPill: {
+    flexShrink: 0,
+    backgroundColor: AQUAPURE_COLORS.successBackground,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: AQUAPURE_RADIUS.full,
+  },
+  signedInPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.success,
+  },
+  signInActionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: AQUAPURE_COLORS.primary,
+    borderRadius: AQUAPURE_RADIUS.md,
+    paddingVertical: 14,
+    marginTop: AQUAPURE_SPACING.xl,
+  },
+  signInActionText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.secondary,
   },
 });

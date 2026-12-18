@@ -17,6 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductImage } from "@/components/aquapure/ProductImage";
 import { EmptyState } from "@/components/aquapure/SectionAndEmpty";
@@ -27,16 +28,18 @@ import {
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
 import { useCart } from "@/context/CartContext";
-import { CATALOG_PRODUCTS } from "@/data/catalogData";
+import { useProducts } from "@/context/ProductsContext";
 
 export default function ProductDetailsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { addProductToCart } = useCart();
+  const { productList } = useProducts();
 
   const [selectedQuantity, setSelectedQuantity] = useState(1);
 
-  const product = CATALOG_PRODUCTS.find((item) => item.id === id);
+  const product = productList.find((item) => item.id === id);
 
   if (!product) {
     return (
@@ -93,6 +96,8 @@ export default function ProductDetailsScreen() {
         contentContainerStyle={styles.scrollContent}>
         <ProductImage
           imageUrl={product.imageUrl}
+          localImage={product.localImage}
+          productName={product.name}
           category={product.category}
           style={styles.heroImage}
           iconSize={64}
@@ -169,21 +174,26 @@ export default function ProductDetailsScreen() {
       </ScrollView>
 
       {/* Bottom Action Bar */}
-      <View style={styles.bottomBar}>
+      <SafeAreaView
+        edges={["bottom"]}
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, AQUAPURE_SPACING.md) },
+        ]}>
         <Pressable
           disabled={!isAvailable}
           onPress={handleAddToCart}
           style={[styles.outlineBtn, !isAvailable && styles.disabledOutline]}>
-          <Text style={styles.outlineBtnText}>Add to Cart</Text>
+          <Text numberOfLines={1} style={styles.outlineBtnText}>Add to Cart</Text>
         </Pressable>
 
         <Pressable
           disabled={!isAvailable}
           onPress={handleBuyNow}
           style={[styles.primaryBtn, !isAvailable && styles.disabledPrimary]}>
-          <Text style={styles.primaryBtnText}>Buy Now</Text>
+          <Text numberOfLines={1} style={styles.primaryBtnText}>Buy Now</Text>
         </Pressable>
-      </View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -217,11 +227,14 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginBottom: AQUAPURE_SPACING.sm,
   },
   categoryBadge: {
+    flexShrink: 1,
     backgroundColor: AQUAPURE_COLORS.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -336,12 +349,14 @@ const styles = StyleSheet.create({
   },
   outlineBtn: {
     flex: 1,
+    minWidth: 0,
     height: 48,
     borderRadius: AQUAPURE_RADIUS.md,
     borderWidth: 1.5,
     borderColor: AQUAPURE_COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 8,
   },
   outlineBtnText: {
     color: AQUAPURE_COLORS.primary,
@@ -350,11 +365,13 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     flex: 1,
+    minWidth: 0,
     height: 48,
     borderRadius: AQUAPURE_RADIUS.md,
     backgroundColor: AQUAPURE_COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 8,
   },
   primaryBtnText: {
     color: AQUAPURE_COLORS.secondary,

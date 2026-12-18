@@ -17,7 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductImage } from "@/components/aquapure/ProductImage";
 import { EmptyState } from "@/components/aquapure/SectionAndEmpty";
@@ -28,9 +28,11 @@ import {
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
 import { useCart } from "@/context/CartContext";
+import { calculateOrderDeliveryFee } from "@/context/OrdersContext";
 
 export default function CartScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     cartItems,
     cartSubtotal,
@@ -38,17 +40,24 @@ export default function CartScreen() {
     decreaseCartItemQuantity,
     removeProductFromCart,
     clearCart,
+    validateCartStock,
   } = useCart();
 
   // Standard free delivery threshold for AquaPure customer orders.
-  const deliveryFee = cartSubtotal === 0 || cartSubtotal >= 1000 ? 0 : 80;
+  const deliveryFee = calculateOrderDeliveryFee(cartSubtotal);
   const cartTotalAmount = cartSubtotal + deliveryFee;
 
   function handleProceedToCheckout() {
-    Alert.alert(
-      "Checkout Coming in Stage 3",
-      "Your cart items and stock checks are working! Checkout form, order creation, and Razorpay Test Mode will be built in Stage 3 & Stage 7."
-    );
+    const stockCheck = validateCartStock();
+    if (!stockCheck.isValid) {
+      Alert.alert(
+        "Stock Issue",
+        stockCheck.message ?? "Please review your cart items."
+      );
+      return;
+    }
+
+    router.push("/checkout");
   }
 
   return (
@@ -70,6 +79,8 @@ export default function CartScreen() {
           <View style={styles.cartCard}>
             <ProductImage
               imageUrl={item.product.imageUrl}
+              localImage={item.product.localImage}
+              productName={item.product.name}
               category={item.product.category}
               style={styles.itemImage}
               iconSize={28}
@@ -120,7 +131,11 @@ export default function CartScreen() {
       />
 
       {cartItems.length > 0 ? (
-        <View style={styles.summaryFooter}>
+        <View
+          style={[
+            styles.summaryFooter,
+            { paddingBottom: AQUAPURE_SPACING.md + insets.bottom },
+          ]}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Subtotal</Text>
             <Text style={styles.summaryValue}>
@@ -139,6 +154,10 @@ export default function CartScreen() {
               ₹{cartTotalAmount.toLocaleString("en-IN")}
             </Text>
           </View>
+
+          <Text style={styles.paymentHintText}>
+            Checkout supports Cash on Delivery & Razorpay
+          </Text>
 
           <Pressable onPress={handleProceedToCheckout} style={styles.checkoutButton}>
             <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
@@ -192,6 +211,7 @@ const styles = StyleSheet.create({
   },
   itemDetails: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "space-between",
   },
   itemTitle: {
@@ -207,8 +227,10 @@ const styles = StyleSheet.create({
   },
   controlsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginTop: AQUAPURE_SPACING.sm,
   },
   quantityBox: {
@@ -265,6 +287,13 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     color: AQUAPURE_COLORS.primary,
+  },
+  paymentHintText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: AQUAPURE_COLORS.primaryDark,
+    textAlign: "center",
+    marginBottom: AQUAPURE_SPACING.sm,
   },
   checkoutButton: {
     backgroundColor: AQUAPURE_COLORS.primary,

@@ -8,12 +8,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import React from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AQUAPURE_COLORS } from "@/constants/aquapureTheme";
+import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 
 export default function CustomerTabLayout() {
+  const { user, isAuthenticated } = useAuth();
   const { cartTotalItemCount } = useCart();
+
+  if (isAuthenticated && user?.role === "dealer") {
+    return null;
+  }
+  const safeAreaInsets = useSafeAreaInsets();
+  const bottomSafePadding = Math.max(safeAreaInsets.bottom, 8);
+  const tabBarContentHeight = 58;
 
   return (
     <Tabs
@@ -21,16 +31,24 @@ export default function CustomerTabLayout() {
         headerShown: false,
         tabBarActiveTintColor: AQUAPURE_COLORS.primary,
         tabBarInactiveTintColor: AQUAPURE_COLORS.textMuted,
+        tabBarHideOnKeyboard: true,
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
           backgroundColor: AQUAPURE_COLORS.secondary,
           borderTopColor: AQUAPURE_COLORS.border,
-          height: 62,
-          paddingBottom: 8,
+          borderTopWidth: 1,
+          height: tabBarContentHeight + bottomSafePadding,
+          paddingBottom: bottomSafePadding,
           paddingTop: 6,
+          elevation: 8,
+        },
+        tabBarItemStyle: {
+          paddingHorizontal: 2,
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "600",
+          marginBottom: 2,
         },
       }}>
       <Tabs.Screen

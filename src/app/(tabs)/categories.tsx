@@ -10,12 +10,14 @@ import React, { useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   CategoryChips,
@@ -30,14 +32,20 @@ import {
   AQUAPURE_SPACING,
 } from "@/constants/aquapureTheme";
 import { useCart } from "@/context/CartContext";
-import { CATALOG_PRODUCTS, type Product } from "@/data/catalogData";
+import { useProducts } from "@/context/ProductsContext";
+import type { Product } from "@/data/catalogData";
 
 type PriceSortOption = "default" | "price_asc" | "price_desc";
 
 export default function CategoriesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isMobileScreen = Platform.OS !== "web" || width < 720;
+  const mobilePad = width < 360 ? 12 : AQUAPURE_SPACING.lg;
   const routeParams = useLocalSearchParams<{ category?: string; search?: string }>();
   const { addProductToCart } = useCart();
+  const { productList } = useProducts();
 
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilterValue>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,7 +76,7 @@ export default function CategoriesScreen() {
   const filteredProducts = useMemo(() => {
     const normalizedQuery = activeSearchQuery.trim().toLowerCase();
 
-    const matchingProducts = CATALOG_PRODUCTS.filter((product) => {
+    const matchingProducts = productList.filter((product) => {
       if (!product.isActive) return false;
 
       const matchesCategory =
@@ -92,7 +100,7 @@ export default function CategoriesScreen() {
     }
 
     return matchingProducts;
-  }, [activeCategory, activeSearchQuery, priceSortOption]);
+  }, [activeCategory, activeSearchQuery, priceSortOption, productList]);
 
   function openProductDetails(product: Product) {
     router.push({
@@ -117,7 +125,11 @@ export default function CategoriesScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={styles.topControls}>
+      <View
+        style={[
+          styles.topControls,
+          isMobileScreen && { paddingHorizontal: mobilePad },
+        ]}>
         <Text style={styles.screenTitle}>AquaPure Catalog</Text>
 
         <SearchBar
@@ -191,7 +203,13 @@ export default function CategoriesScreen() {
       <FlatList
         data={filteredProducts}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          isMobileScreen && {
+            paddingHorizontal: mobilePad,
+            paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
           <ProductCard
@@ -237,8 +255,10 @@ const styles = StyleSheet.create({
   },
   sortRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
     marginTop: AQUAPURE_SPACING.sm,
   },
   countText: {
@@ -248,6 +268,7 @@ const styles = StyleSheet.create({
   },
   sortPills: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
   },
   sortPill: {
